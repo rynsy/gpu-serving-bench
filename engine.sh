@@ -6,7 +6,8 @@ set -euo pipefail
 ROOT=${ROOT:-$HOME/scratch/gpu-benchmark}
 VLLM=vllm/vllm-openai:v0.32.0
 SGLANG=lmsysorg/sglang:v0.5.23-runtime
-LLAMACPP=ghcr.io/ggml-org/llama.cpp:server-cuda
+# tag server-cuda as pulled 2026-11-12 (local image ID d9ec5be717ea); used for the pilot and the run of record
+LLAMACPP=ghcr.io/ggml-org/llama.cpp@sha256:d154fba060de774527c436ffecf74a64444874bfae2ad57b4be8faa7c52fb40c
 CTX=${CTX:-8192}
 
 if [[ $1 == stop ]]; then docker logs bench > "$ROOT/logs/last-engine.log" 2>&1 || true; docker rm -f bench >/dev/null 2>&1 || true; exit 0; fi
