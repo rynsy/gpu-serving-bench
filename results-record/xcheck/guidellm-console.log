@@ -1,0 +1,121 @@
+✔ OpenAIHTTPBackend backend validated with model m
+  {'kind': 'openai_http', 'target': 'http://127.0.0.1:18000', 'model': 'm',     
+  'request_format': '/v1/chat/completions', 'api_key': None, 'api_routes':      
+  {'/health': 'health', '/v1/models': 'v1/models', '/v1/completions':           
+  'v1/completions', '/v1/chat/completions': 'v1/chat/completions',              
+  '/v1/embeddings': 'v1/embeddings', '/v1/responses': 'v1/responses',           
+  '/v1/audio/transcriptions': 'v1/audio/transcriptions',                        
+  '/v1/audio/translations': 'v1/audio/translations', '/pooling': 'pooling'},    
+  'timeout': None, 'timeout_connect': 5.0, 'http2': True, 'follow_redirects':   
+  True, 'verify': False, 'validate_backend': True, 'stream': True, 'extras':    
+  {'method': None, 'stream': None, 'headers': None, 'params': None, 'body':     
+  {'temperature': 0, 'chat_template_kwargs': {'enable_thinking': False}},       
+  'files': None, 'content': None}, 'max_tokens': None, 'server_history': False, 
+  'tool_call_missing_behavior': 'error_stop', 'multiturn_reasoning': False}     
+✔ Tokenizer resolved, Using tokenizer 'Qwen/Qwen3.5-2B' from arguments
+  {'kind': 'huggingface_auto', 'model': 'Qwen/Qwen3.5-2B', 'load_kwargs': {}}   
+✔ 1 datasets resolved
+  [{'kind': 'synthetic_text', 'load_kwargs': {}, 'prompt_tokens': 206,          
+  'prompt_tokens_stdev': None, 'prompt_tokens_min': None, 'prompt_tokens_max':  
+  None, 'output_tokens': 256, 'output_tokens_stdev': None, 'output_tokens_min': 
+  None, 'output_tokens_max': None, 'first_prompt_tokens': None,                 
+  'first_prompt_tokens_stdev': None, 'first_prompt_tokens_min': None,           
+  'first_prompt_tokens_max': None, 'first_output_tokens': None,                 
+  'first_output_tokens_stdev': None, 'first_output_tokens_min': None,           
+  'first_output_tokens_max': None, 'delay': None, 'delay_stdev': None,          
+  'delay_min': None, 'delay_max': None, 'turns': 1, 'tool_call_turns': [],      
+  'tools': None, 'tool_response_tokens': None, 'tool_response_tokens_stdev':    
+  None, 'tool_response_tokens_min': None, 'tool_response_tokens_max': None,     
+  'server_tool_call_turns': [], 'branches': [], 'prefix_buckets': None}]        
+✔ 2 preprocessors resolved
+  [{'kind': 'generative_column_mapper', 'column_mappings': None}, {'kind':      
+  'encode_media', 'audio_kwargs': {}, 'image_kwargs': {}, 'video_kwargs': {}}]  
+✔ Finalizer resolved
+  {'kind': 'generative', 'tool_call_mode': 'client'}                            
+✔ Request loader resolved with inf unique requests
+  {'kind': 'pytorch', 'samples': -1, 'shuffle': False, 'num_workers': 1,        
+  'prefetch_factor': 4096}                                                      
+✔ ConcurrentProfile profile resolved
+  {'kind': 'concurrent', 'rampup_duration': 0.0, 'warmup': {'percent': None,    
+  'value': 15, 'mode': 'prefer_duration'}, 'cooldown': {'percent': None,        
+  'value': None, 'mode': 'prefer_duration'}, 'streams': [8]}                    
+✔ Output formats resolved
+  [{'kind': 'json', 'path': 'results/xcheck/guidellm-chat-c8.json'}]            
+✔ Setup complete, starting benchmarks...
+
+
+
+26-11-14 06:34:54|INFO     |guidellm.benchmark.benchmarker:run:116 - Starting benchmark for strategy: concurrent@8
+26-11-14 06:34:54|INFO     |guidellm.benchmark.progress:_log_update:420 - Benchmark 1 (concurrent@8): started | elapsed=0.0s | successful=0 errored=0 incomplete=0 | requests/s=0.00 output_tokens/s=0.00
+26-11-14 06:35:06|INFO     |guidellm.benchmark.progress:_log_update:420 - Benchmark 1 (concurrent@8): warmup | elapsed=12.2s | successful=25 errored=0 incomplete=0 | requests/s=2.38 output_tokens/s=608.84
+26-11-14 06:35:16|INFO     |guidellm.benchmark.progress:_log_update:420 - Benchmark 1 (concurrent@8): active | elapsed=22.7s | successful=57 errored=0 incomplete=0 | requests/s=2.71 output_tokens/s=694.45
+26-11-14 06:35:27|INFO     |guidellm.benchmark.progress:_log_update:420 - Benchmark 1 (concurrent@8): active | elapsed=33.3s | successful=89 errored=0 incomplete=0 | requests/s=2.82 output_tokens/s=722.50
+26-11-14 06:35:37|INFO     |guidellm.benchmark.progress:_log_update:420 - Benchmark 1 (concurrent@8): active | elapsed=43.9s | successful=121 errored=0 incomplete=0 | requests/s=2.87 output_tokens/s=735.38
+26-11-14 06:35:48|INFO     |guidellm.benchmark.progress:_log_update:420 - Benchmark 1 (concurrent@8): active | elapsed=54.4s | successful=153 errored=0 incomplete=0 | requests/s=2.91 output_tokens/s=744.12
+26-11-14 06:35:58|INFO     |guidellm.benchmark.progress:_log_update:420 - Benchmark 1 (concurrent@8): active | elapsed=64.9s | successful=185 errored=0 incomplete=0 | requests/s=2.93 output_tokens/s=749.80
+26-11-14 06:36:09|INFO     |guidellm.benchmark.progress:_log_update:420 - Benchmark 1 (concurrent@8): active | elapsed=75.4s | successful=216 errored=0 incomplete=0 | requests/s=3.04 output_tokens/s=778.18
+26-11-14 06:36:11|INFO     |guidellm.benchmark.progress:_log_update:420 - Benchmark 1 (concurrent@8): compile | elapsed=77.4s | successful=216 errored=0 incomplete=0 | requests/s=3.04 output_tokens/s=778.18
+26-11-14 06:36:11|INFO     |guidellm.benchmark.progress:_log_update:420 - Benchmark 1 (concurrent@8): completed | elapsed=77.5s | successful=184 errored=0 incomplete=8 | requests/s=3.07 output_tokens/s=761.50
+26-11-14 06:36:11|INFO     |guidellm.benchmark.benchmarker:run:199 - All benchmarks finalized
+
+
+
+ℹ Run Summary Info
+|==============|==========|==========|======|======|======|======|=====|=====|=========|========|=====|=========|========|=====|
+| Benchmark    | Timings                              ||||| Requests       ||| Input Tokens         ||| Output Tokens        |||
+| Strategy     | Start    | End      | Dur  | Warm | Cool | Comp | Inc | Err | Comp    | Inc    | Err | Comp    | Inc    | Err |
+|              |          |          | Sec  | Sec  | Sec  | Tot  | Tot | Tot | Tot     | Tot    | Tot | Tot     | Tot    | Tot |
+|--------------|----------|----------|------|------|------|------|-----|-----|---------|--------|-----|---------|--------|-----|
+| concurrent@8 | 06:35:10 | 06:36:10 | 60.0 | 15.0 | 0.0  | 184  | 8   | 0   | 40106.0 | 1743.0 | 0.0 | 47104.0 | 1065.0 | 0.0 |
+|==============|==========|==========|======|======|======|======|=====|=====|=========|========|=====|=========|========|=====|
+
+
+ℹ Text Metrics Statistics (Completed Requests)
+|==============|=======|=======|=======|=======|=======|=======|=======|=======|========|========|=======|========|
+| Benchmark    | Input Tokens               |||| Input Words                |||| Input Characters              ||||
+| Strategy     | Per Request  || Per Second   || Per Request  || Per Second   || Per Request    || Per Second    ||
+|              | Mdn   | p95   | Mdn   | Mean  | Mdn   | p95   | Mdn   | Mean  | Mdn    | p95    | Mdn   | Mean   |
+|--------------|-------|-------|-------|-------|-------|-------|-------|-------|--------|--------|-------|--------|
+| concurrent@8 | 218.0 | 218.0 | 166.4 | 692.2 | 161.0 | 164.0 | 123.5 | 511.4 | 1068.0 | 1118.0 | 817.2 | 3390.6 |
+|==============|=======|=======|=======|=======|=======|=======|=======|=======|========|========|=======|========|
+| Benchmark    | Output Tokens              |||| Output Words               |||| Output Characters             ||||
+| Strategy     | Per Request  || Per Second   || Per Request  || Per Second   || Per Request    || Per Second    ||
+|              | Mdn   | p95   | Mdn   | Mean  | Mdn   | p95   | Mdn   | Mean  | Mdn    | p95    | Mdn   | Mean   |
+|--------------|-------|-------|-------|-------|-------|-------|-------|-------|--------|--------|-------|--------|
+| concurrent@8 | 256.0 | 256.0 | 195.5 | 813.0 | 176.0 | 201.0 | 134.9 | 549.6 | 1157.0 | 1342.0 | 904.7 | 3676.8 |
+|==============|=======|=======|=======|=======|=======|=======|=======|=======|========|========|=======|========|
+
+
+ℹ Request Token Statistics (Completed Requests)
+|==============|=======|=======|=======|=======|=======|=======|=======|=======|=========|========|
+| Benchmark    | Input Tok    || Output Tok   || Total Tok    || Stream Iter  || Output Tok      ||
+| Strategy     | Per Req      || Per Req      || Per Req      || Per Req      || Per Stream Iter ||
+|              | Mdn   | p95   | Mdn   | p95   | Mdn   | p95   | Mdn   | p95   | Mdn     | p95    |
+|--------------|-------|-------|-------|-------|-------|-------|-------|-------|---------|--------|
+| concurrent@8 | 218.0 | 218.0 | 256.0 | 256.0 | 474.0 | 474.0 | 259.0 | 259.0 | 1.0     | 1.0    |
+|==============|=======|=======|=======|=======|=======|=======|=======|=======|=========|========|
+
+
+ℹ Request Latency Statistics (Completed Requests)
+|==============|=============|=====|=====|=============|=======|=======|=============|=======|=======|======|=====|======|======|======|======|
+| Benchmark    | Request Latency       ||| TTFT                      ||| TTFOT                     ||| ITL             ||| TPOT             |||
+| Strategy     | Sec                   ||| ms                        ||| ms                        ||| ms              ||| ms               |||
+|              | Mean        | Mdn | p95 | Mean        | Mdn   | p95   | Mean        | Mdn   | p95   | Mean | Mdn | p95  | Mean | Mdn  | p95  |
+|--------------|-------------|-----|-----|-------------|-------|-------|-------------|-------|-------|------|-----|------|------|------|------|
+| concurrent@8 | 2.6 ± 0.001 | 2.6 | 2.6 | 104.4 ± 3.9 | 110.9 | 128.3 | 104.4 ± 3.9 | 110.9 | 128.3 | 9.9  | 9.9 | 10.1 | 10.3 | 10.3 | 10.3 |
+|==============|=============|=====|=====|=============|=======|=======|=============|=======|=======|======|=====|======|======|======|======|
+
+
+ℹ Server Throughput Statistics (All Requests)
+|==============|=======|======|=========|==============|===============|==============|
+| Benchmark    | Requests             ||| Input Tokens | Output Tokens | Total Tokens |
+| Strategy     | Concurrency || Per Sec | Per Sec      | Per Sec       | Per Sec      |
+|              | Mdn   | Mean | Mean                                               ||||
+|--------------|-------|------|---------|--------------|---------------|--------------|
+| concurrent@8 | 8.0   | 8.0  | 3.1     | 668.4        | 777.9         | 1446.3       |
+|==============|=======|======|=========|==============|===============|==============|
+
+
+
+✔ Benchmarking complete, generated 1 benchmark(s)
+…   json    : results/xcheck/guidellm-chat-c8.json

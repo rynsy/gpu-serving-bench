@@ -1,7 +1,21 @@
 # Three serving engines on a 12 GB card, and the model I actually run
 
 > Draft, 2026-11-14, from the run of record (`results-record/`). `«TODO»` marks a fact still to
-> confirm before publishing. `«XCHECK»` is filled from the GuideLLM cross-check.
+> confirm before publishing. `| tool | output tokens/s | first token p50, ms | first token p99, ms | per token p50, ms | errors |
+|---|---|---|---|---|---|
+| `bench.py`, run 1 | 778.0 | 115.6 | 137.1 | 9.86 | 0 |
+| `bench.py`, run 2 | 778.1 | 115.7 | 128.9 | 9.86 | 0 |
+| GuideLLM 0.8.1 | 777.9 | 110.9 | 146.4 | 9.86 | 0 |
+
+The two tools agree on throughput to within 0.03% and on time per token exactly. GuideLLM's median
+time to first token is 4% lower. Its measured window was 60.0 s, the same as `bench.py`'s. The
+GuideLLM throughput is its server-side figure (output tokens per second across all requests); its
+prompts averaged 218 tokens against 206.
+
+This check also showed something the three repetitions could not. The same point in the run of
+record, measured two nights earlier, was 749 tokens/s, 4% lower than this session's 778. Repetitions
+inside one engine session agree to 0.2%, but a restart of the engine on another day moved the
+number by 4%. Differences between engines smaller than about 5% should not be read as a ranking.` is filled from the GuideLLM cross-check.
 > Register: how I did it, not how to. Receipts and surprises.
 
 **Candidate titles:**
@@ -21,8 +35,8 @@ requests and the first token arrives in half a second.
 
 Three other things I did not expect:
 
-- vLLM and SGLang, on identical weights, are within 3% of each other up to 8 concurrent requests.
-  They only separate above that, and at defaults SGLang stops scaling at 12 running requests on
+- vLLM and SGLang, on identical weights, are within 3% of each other up to 8 concurrent requests,
+  which is inside the 4% I saw the same engine move between two days. They only separate above that, and at defaults SGLang stops scaling at 12 running requests on
   this card.
 - The 4B model I planned to compare them on takes 8.6 GB of the 12 GB at full precision and left
   too little room for either engine to serve it well. The comparison moved to the 2B model.
@@ -83,7 +97,21 @@ other two measured 72.9.
 tool. One point (vLLM, 2B, chat, 8 concurrent) was measured again with GuideLLM 0.8.1 in the same
 engine session; method in `CROSSCHECK.md`.
 
-«XCHECK»
+| tool | output tokens/s | first token p50, ms | first token p99, ms | per token p50, ms | errors |
+|---|---|---|---|---|---|
+| `bench.py`, run 1 | 778.0 | 115.6 | 137.1 | 9.86 | 0 |
+| `bench.py`, run 2 | 778.1 | 115.7 | 128.9 | 9.86 | 0 |
+| GuideLLM 0.8.1 | 777.9 | 110.9 | 146.4 | 9.86 | 0 |
+
+The two tools agree on throughput to within 0.03% and on time per token exactly. GuideLLM's median
+time to first token is 4% lower. Its measured window was 60.0 s, the same as `bench.py`'s. The
+GuideLLM throughput is its server-side figure (output tokens per second across all requests); its
+prompts averaged 218 tokens against 206.
+
+This check also showed something the three repetitions could not. The same point in the run of
+record, measured two nights earlier, was 749 tokens/s, 4% lower than this session's 778. Repetitions
+inside one engine session agree to 0.2%, but a restart of the engine on another day moved the
+number by 4%. Differences between engines smaller than about 5% should not be read as a ranking.
 
 ### Where the comparison is not fair
 
@@ -366,7 +394,7 @@ worth ten times the wait over the 9B is a separate question.
 - [x] Figures regenerated from the run of record.
 - [x] Repetition spread stated.
 - [x] 27B measurement.
-- [ ] GuideLLM cross-check row in section 3.
+- [x] GuideLLM cross-check row in section 3.
 - [ ] Hardware and model-file facts marked `«TODO»` confirmed.
 - [ ] Reproduce the four llama.cpp dropped requests (probable keep-alive reuse; unproven).
 - [ ] Decision in section 6.

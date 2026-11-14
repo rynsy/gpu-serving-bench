@@ -6,8 +6,7 @@ an independent tool, to show that `bench.py` does not flatter or penalise an eng
 
 The point: **vLLM, Qwen3.5-2B, chat workload, 8 concurrent requests, 60 s measured.**
 
-Status: written from the GuideLLM 0.8.1 docs and source on 2026-11-12. **Not run yet** (it needs the GPU).
-The place most likely to need a correction on first run is marked "Check" below.
+Status: **run on 2026-11-14** with `xcheck.sh`. Result: `bench.py` 778.0 and 778.1 output tokens/s, GuideLLM 777.9; time per token 9.86 ms in both; median time to first token 115.6 ms against 110.9 ms. The measured window was 60.0 s, so `max_duration,seconds=75` with `warmup=15` is right. For throughput read GuideLLM's server-side figure (console "Output Tokens Per Sec"), not `output_tokens_per_second.successful.mean` in the JSON, which is a per-request statistic (761.5 here). Evidence: `results-record/xcheck/`.
 
 ## Version and docs
 
