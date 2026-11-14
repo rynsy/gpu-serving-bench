@@ -1,28 +1,47 @@
-# GPU serving benchmark: field report (draft skeleton)
+# Three serving engines on a 12 GB card, and the model I actually run
 
-> Skeleton only, written 2026-11-12 before the run of record.
-> `«PILOT»` marks a number or finding from the pilot pass (one 60 s run per point, indicative only).
-> Every `«PILOT»` is **to be replaced by the run of record** (`results/record/`, three repetitions) or deleted.
-> `«RESULT»` marks a gap that only the run of record can fill. `«TODO»` is a fact still to look up.
+> Draft, 2026-11-14, from the run of record (`results-record/`). `«TODO»` marks a fact still to
+> confirm before publishing. `| tool | output tokens/s | first token p50, ms | first token p99, ms | per token p50, ms | errors |
+|---|---|---|---|---|---|
+| `bench.py`, run 1 | 778.0 | 115.6 | 137.1 | 9.86 | 0 |
+| `bench.py`, run 2 | 778.1 | 115.7 | 128.9 | 9.86 | 0 |
+| GuideLLM 0.8.1 | 777.9 | 110.9 | 146.4 | 9.86 | 0 |
+
+The two tools agree on throughput to within 0.03% and on time per token exactly. GuideLLM's median
+time to first token is 4% lower. Its measured window was 60.0 s, the same as `bench.py`'s. The
+GuideLLM throughput is its server-side figure (output tokens per second across all requests); its
+prompts averaged 218 tokens against 206.
+
+This check also showed something the three repetitions could not. The same point in the run of
+record, measured two nights earlier, was 749 tokens/s, 4% lower than this session's 778. Repetitions
+inside one engine session agree to 0.2%, but a restart of the engine on another day moved the
+number by 4%. Differences between engines smaller than about 5% should not be read as a ranking.` is filled from the GuideLLM cross-check.
 > Register: how I did it, not how to. Receipts and surprises.
 
-**Candidate titles** (pick after the run of record; the title needs one true number):
+**Candidate titles:**
 
+- *My Ollama box answers one request at a time. The same card does six times the work with a batching engine.*
 - *I benchmarked vLLM, SGLang and llama.cpp on a 12 GB card. The model I planned to test did not fit.*
-- *Same weights, same GPU, three serving engines: where they split is `«RESULT: concurrency at which the curves separate»` concurrent requests*
-- *My Ollama box answers one request at a time. Here is what the same card does with a batching engine.*
+- *Same weights, same GPU, three serving engines: identical up to 8 concurrent requests, then they split*
 
 ---
 
-## 1. The hook
+## 1. The short version
 
-`«RESULT: one surprising true thing with a number, first sentence.»`
+The Ollama deployment I use every day produces 73 output tokens a second whether one request is
+waiting or eight. With eight in the queue, the last one waits 25 seconds for its first token. On
+the same RTX 4070, with the same 9B model at 4-bit, vLLM produces 453 tokens a second across eight
+requests and the first token arrives in half a second.
 
-Candidates from the pilot, to be confirmed or dropped:
+Three other things I did not expect:
 
-- `«PILOT»` Up to 8 concurrent requests vLLM and SGLang are within about 3% of each other (chat: 778 vs 797 output tokens/s at 8). The difference between them only shows above that.
-- `«PILOT»` At 32 concurrent requests vLLM reached 2,309 output tokens/s; SGLang at its defaults plateaued near 1,100 because it capped itself at 13 running requests on this card.
-- `«PILOT»` The Ollama deployment I use every day gives 72 output tokens/s whatever the load, and a request arriving behind 7 others waits 25 s for its first token.
+- vLLM and SGLang, on identical weights, are within 3% of each other up to 8 concurrent requests,
+  which is inside the 4% I saw the same engine move between two days. They only separate above that, and at defaults SGLang stops scaling at 12 running requests on
+  this card.
+- The 4B model I planned to compare them on takes 8.6 GB of the 12 GB at full precision and left
+  too little room for either engine to serve it well. The comparison moved to the 2B model.
+- The largest model I run, a 27B that spills onto the CPU, manages 6.4 tokens a second with the
+  GPU sitting at 19% utilisation.
 
 ## 2. Setup
 
@@ -30,194 +49,353 @@ One machine, one consumer GPU, engines run one at a time.
 
 | | |
 |---|---|
-| GPU | NVIDIA GeForce RTX 4070, 12 GB (driver 580.159.03) |
-| Host | Intel Core i7-14700, 62 GB RAM, Linux 7.0, Docker 29.9.3 |
+| GPU | NVIDIA GeForce RTX 4070, 12 GB (driver 580.159.03) `«TODO: confirm with nvidia-smi»` |
+| Host | Intel Core i7-14700 (20 cores, 28 threads), 62 GB RAM, Linux 7.0, Docker 29.9.3 |
 | vLLM | `vllm/vllm-openai:v0.32.0` |
 | SGLang | `lmsysorg/sglang:v0.5.23-runtime` |
 | llama.cpp | `ghcr.io/ggml-org/llama.cpp@sha256:d154fba060de774527c436ffecf74a64444874bfae2ad57b4be8faa7c52fb40c` (tag `server-cuda`, pulled 2026-11-12) |
-| Ollama | `«TODO: version of the deployed Ollama»`, as deployed: `OLLAMA_NUM_PARALLEL=1` |
-| Model, same-weights comparison | `Qwen/Qwen3.5-2B`, full precision (BF16), revision `15852e8c1636`; for llama.cpp the same weights as a BF16 GGUF `«TODO: GGUF source and file hash»` |
+| Ollama | `ollama/ollama:0.40.11`, as deployed: `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`, flash attention on, 32,768-token context |
+| Model, same-weights comparison | `Qwen/Qwen3.5-2B`, full precision (BF16), revision `15852e8c1636`; for llama.cpp the same weights as `Qwen3.5-2B-BF16.gguf` (sha256 `dc11be2c…9f1`) `«TODO: confirm the GGUF repository; the 4B and 9B files came from unsloth»` |
 | Model, single-engine data point | `Qwen/Qwen3.5-4B`, full precision, revision `851bf6e806`, vLLM only |
-| Model, what I actually run | Qwen3.5-9B at 4-bit: `cyankiwi/Qwen3.5-9B-AWQ-4bit` for vLLM, Q4_K_M GGUF for llama.cpp and Ollama `«TODO: revisions and file hashes»` |
-| Harness | this repository: `bench.py` (load generator), `sweep.sh`, `engine.sh`, `overnight.sh`, `report.sh`, `plot.py` |
+| Model, what I run daily | Qwen3.5-9B at 4-bit: `cyankiwi/Qwen3.5-9B-AWQ-4bit` for vLLM; `Qwen3.5-9B-Q4_K_M.gguf` from `unsloth/Qwen3.5-9B-GGUF` (sha256 `03b74727…7e8`) for llama.cpp; Ollama's own `qwen3.5:9b` |
+| Model, the largest I run | Ollama `qwen3.5:27b` (27.8B parameters, Q4_K_M, 17 GB) |
+| Harness | this repository: `bench.py` (load generator), `sweep.sh`, `engine.sh`, `overnight.sh`, `run27.sh`, `xcheck.sh`, `report.sh`, `plot.py` |
 
 Each engine runs as a plain Docker container on `127.0.0.1:18000`, outside the Kubernetes cluster
 that normally owns the GPU. The exact flags for every configuration are in `engine.sh` and
-`overnight.sh`.
-
-`«TODO: one sentence on why this card. It is the one I have, and 12 GB is where most people running models at home are.»`
+`overnight.sh`. This is the card I have, and 12 GB is a common size for people running models at
+home.
 
 ## 3. Method
 
 The load is closed-loop: N workers each send one streaming chat request after another, with N at
-1, 2, 4, 8, 16 and 32. There are two workloads. *Chat* is about 200 prompt tokens in and 256 out.
-*Triage* is about 3,000 prompt tokens in (a system prompt and a synthetic log excerpt; 3,084
-measured) and 200 out, modelled on the log-triage job this machine runs on a schedule `«TODO: confirm against the real job's prompt size»`.
-Every prompt is unique and seeded, so request *i* is the same text for every engine and no engine
-can answer from a prefix cache built by an earlier request. Thinking is off and temperature is 0.
-vLLM, SGLang and llama.cpp are told to ignore end-of-sequence, so every request produces the full output length; Ollama is not.
+1, 2, 4, 8, 16 and 32 (1 to 8 for the 9B model). There are two workloads. *Chat* is 206 prompt
+tokens in and 256 out. *Triage* is about 3,084 prompt tokens in (a system prompt and a synthetic
+log excerpt) and 200 out, modelled on a log-triage job this machine runs on a schedule. Every
+prompt is unique and seeded, so request *i* is the same text for every engine and no engine can
+answer from a prefix cache built by an earlier request. Thinking is off and temperature is 0.
+vLLM, SGLang and llama.cpp are told to ignore end-of-sequence, so every request produces the full
+output length; Ollama is not, and produced the full length anyway.
 
 Each point is measured for 60 s after a 15 s warm-up and repeated three times; the tables give the
-median and the figures show the range across the three. Only requests that start inside the
-measured window count toward latency, and throughput counts every output token that arrives inside
-it. Reported per point: output tokens per second, time to first token and time per output token at
-p50 and p99, and the error count. GPU utilisation, memory and power are sampled once a second for
-the whole sweep, and model load time is recorded when each engine starts.
+run with the median throughput and the figures show the range across the three. Only requests that
+start inside the measured window count toward latency, and throughput counts every output token
+that arrives inside it. GPU utilisation, memory and power are sampled once a second.
 
-Why these numbers and not one average: a single-stream tokens/s figure says how fast the model is,
-not how the server behaves when requests overlap. Time to first token is where queueing shows up,
-and p99 is where it shows up first. `«RESULT: point to the clearest example in the tables.»`
+A single-stream tokens-per-second figure says how fast the model is, not how the server behaves
+when requests overlap. Time to first token is where queueing shows up. The clearest example is
+SGLang at defaults on the chat workload: throughput looks flat from 16 to 32 concurrent requests
+(966 to 989 tokens/s), while median time to first token goes from 174 ms to 6.3 s.
 
-The load generator is a 139-line script in this repository rather than an established tool. To
-check that it is not the source of any result, one point (vLLM, 2B, chat, 8 concurrent) is measured
-again with GuideLLM 0.8.1; see `CROSSCHECK.md`. `«RESULT: both rows and the gap between them.»`
+**Repeatability.** Across the 84 points the median spread between the three repetitions is 0.2% of
+throughput. Seven points exceed 2%; the worst that matters is llama.cpp triage at 16 concurrent
+(316, 351, 350 tokens/s). One Ollama point is a cold start, not noise: the first chat repetition
+at concurrency 1 measured 43 tokens/s because the model was still loading inside the window; the
+other two measured 72.9.
+
+**Cross-check.** The load generator is a short script in this repository, not an established
+tool. One point (vLLM, 2B, chat, 8 concurrent) was measured again with GuideLLM 0.8.1 in the same
+engine session; method in `CROSSCHECK.md`.
+
+| tool | output tokens/s | first token p50, ms | first token p99, ms | per token p50, ms | errors |
+|---|---|---|---|---|---|
+| `bench.py`, run 1 | 778.0 | 115.6 | 137.1 | 9.86 | 0 |
+| `bench.py`, run 2 | 778.1 | 115.7 | 128.9 | 9.86 | 0 |
+| GuideLLM 0.8.1 | 777.9 | 110.9 | 146.4 | 9.86 | 0 |
+
+The two tools agree on throughput to within 0.03% and on time per token exactly. GuideLLM's median
+time to first token is 4% lower. Its measured window was 60.0 s, the same as `bench.py`'s. The
+GuideLLM throughput is its server-side figure (output tokens per second across all requests); its
+prompts averaged 218 tokens against 206.
+
+This check also showed something the three repetitions could not. The same point in the run of
+record, measured two nights earlier, was 749 tokens/s, 4% lower than this session's 778. Repetitions
+inside one engine session agree to 0.2%, but a restart of the engine on another day moved the
+number by 4%. Differences between engines smaller than about 5% should not be read as a ranking.
 
 ### Where the comparison is not fair
 
-- **The same-weights comparison is on a 2B model, not the 4B I planned.** See section 5. A 2B
-  model leaves most of the card free for request state, which favours engines that use that room.
+- **The same-weights comparison is on a 2B model, not the 4B I planned** (section 5). A 2B model
+  leaves most of the card free for request state, which favours engines that use that room.
 - **vLLM vs SGLang is the clean comparison**: identical weights, identical revision, default
-  settings. SGLang is also shown with one tuning flag (`--mamba-ssm-dtype bfloat16`) because its
-  default leaves capacity unused on this card; it is labelled as tuned.
+  settings. SGLang is also shown with two flags (`--mamba-ssm-dtype bfloat16 --max-running-requests 32`)
+  because its default leaves capacity unused on this card; that row is labelled tuned.
 - **llama.cpp is a labelled reference, not a third contestant.** Same weights, different file
-  format (BF16 GGUF) and a different runtime design. It was given 32 slots.
+  format and runtime design. It was given 32 slots (8 for the 9B model).
 - **The 9B runs do not use identical weights.** AWQ 4-bit and Q4_K_M are different quantisations
   of the same model. They answer "what would I run", not "which engine is faster".
-- **Ollama is measured as deployed**, with `OLLAMA_NUM_PARALLEL=1`. That is a setting, not a limit
+- **Ollama is measured as deployed**, with one request at a time. That is a setting, not a limit
   of the engine; the number describes my deployment.
-- **Three repetitions of 60 s** is short. It was cut from 90 s so the overnight run finished before
-  the machine was needed again. `«RESULT: repetition spread, and whether any point is too noisy to rank.»`
-- The machine was on Wi-Fi and its router was scheduled to reboot at 04:00, during the run. The load generator and
-  engine are on the same host, so this should not matter. `«RESULT: confirm no dip in the points measured around 04:00.»`
+- **The run was split across a reboot.** The machine installs updates and reboots itself at 04:00.
+  The first two configurations ran 02:05 to 03:41 on 2026-11-13; the rest ran 09:45 to 13:50 the
+  same day after I found the run dead. For about nine minutes during the vLLM 4B chat points a CI
+  job was building container images on the same host. Those points agree with their other
+  repetitions to within 0.1%, so they stand.
+- **llama.cpp dropped four requests** out of the whole run (2B: chat at 1, triage at 2 and at 32;
+  9B: triage at 1), each a closed connection with no response. The server logs show no error,
+  crash or truncation at those times. That pattern fits the client reusing a keep-alive
+  connection the server had already closed, which would make it an artefact of the load
+  generator against this server; I have not reproduced it to prove that. Four requests do not
+  move any number in the tables.
 - TensorRT-LLM is not in this version (last release April 2026, and it needs a build step per model).
 
 ## 4. Results
 
-`«RESULT: figures from the run of record.»` Generate with:
+Figures are in `results-record/figures/`:
 
-```bash
-uv run plot.py results/record --only 2b --tag 2b && \
-uv run plot.py results/record --only 9b --tag 9b && \
-uv run plot.py results/record
-```
+- `throughput-2b.png`, `ttft-2b.png`: same weights, all engines.
+- `throughput-9b.png`, `ttft-9b.png`: the 9B model as I would run it.
+- `throughput.png`, `ttft.png`: everything.
 
-- Figure 1: `figures/throughput-2b.png`. Output tokens/s vs concurrency, same weights, chat and triage.
-- Figure 2: `figures/ttft-2b.png`. Time to first token p50 and p99 vs concurrency, same weights.
-- Figure 3: `figures/throughput-9b.png` and `figures/ttft-9b.png`. The 9B model as I would run it.
+### Table 1. Same weights (Qwen3.5-2B, BF16)
 
-### Table 1. Same weights (Qwen3.5-2B, BF16), all engines
-
-`«RESULT»` Paste from `report.sh`. This turns its output into a Markdown table:
-
-```bash
-./report.sh results/record | awk -F'  +' 'BEGIN{OFS=" | "} {$1=$1; print "| " $0 " |"} NR==1{s="|"; for(i=1;i<=NF;i++) s=s"---|"; print s}'
-```
-
-Median of three repetitions; `errors` is the total across them. `report.sh` prints the run with
-the median throughput, so its latency columns are that run's.
-
-| engine | workload | conc | tok/s | ttft_p50_ms | ttft_p99_ms | tpot_p50_ms | tpot_p99_ms | errors | reps |
-|---|---|---|---|---|---|---|---|---|---|
-| vllm-2b-bf16 | chat | 1 | `«RESULT»` | | | | | | 3 |
-| vllm-2b-bf16 | chat | … | | | | | | | |
-| sglang-2b-bf16-default | chat | 1 | `«RESULT»` | | | | | | 3 |
-| sglang-2b-bf16-tuned | chat | 1 | `«RESULT»` | | | | | | 3 |
-| llamacpp-2b-bf16 | chat | 1 | `«RESULT»` | | | | | | 3 |
-| … | triage | … | | | | | | | |
+| engine | workload | concurrent | tokens/s | first token p50, ms | first token p99, ms | per token p50, ms | errors |
+|---|---|---|---|---|---|---|---|
+| llamacpp-2b-bf16 | chat | 1 | 108 | 54 | 56 | 9.1 | 1 |
+| llamacpp-2b-bf16 | chat | 2 | 195 | 92 | 111 | 9.9 | 0 |
+| llamacpp-2b-bf16 | chat | 4 | 338 | 132 | 138 | 11.3 | 0 |
+| llamacpp-2b-bf16 | chat | 8 | 534 | 247 | 254 | 14.0 | 0 |
+| llamacpp-2b-bf16 | chat | 16 | 746 | 483 | 546 | 19.6 | 0 |
+| llamacpp-2b-bf16 | chat | 32 | 890 | 436 | 605 | 34.0 | 0 |
+| llamacpp-2b-bf16 | triage | 1 | 96 | 259 | 264 | 9.2 | 0 |
+| llamacpp-2b-bf16 | triage | 2 | 158 | 518 | 534 | 10.1 | 1 |
+| llamacpp-2b-bf16 | triage | 4 | 238 | 810 | 938 | 13.0 | 0 |
+| llamacpp-2b-bf16 | triage | 8 | 294 | 918 | 1,009 | 21.1 | 0 |
+| llamacpp-2b-bf16 | triage | 16 | 350 | 892 | 1,546 | 39.1 | 0 |
+| llamacpp-2b-bf16 | triage | 32 | 400 | 959 | 1,345 | 72.8 | 1 |
+| sglang-2b-bf16-default | chat | 1 | 113 | 25 | 26 | 8.7 | 0 |
+| sglang-2b-bf16-default | chat | 2 | 214 | 39 | 47 | 9.2 | 0 |
+| sglang-2b-bf16-default | chat | 4 | 411 | 66 | 69 | 9.5 | 0 |
+| sglang-2b-bf16-default | chat | 8 | 767 | 117 | 124 | 10.0 | 0 |
+| sglang-2b-bf16-default | chat | 16 | 966 | 174 | 3,489 | 11.9 | 0 |
+| sglang-2b-bf16-default | chat | 32 | 989 | 6,278 | 6,490 | 11.5 | 0 |
+| sglang-2b-bf16-default | triage | 1 | 102 | 185 | 193 | 8.9 | 0 |
+| sglang-2b-bf16-default | triage | 2 | 179 | 268 | 361 | 9.6 | 0 |
+| sglang-2b-bf16-default | triage | 4 | 300 | 632 | 707 | 11.3 | 0 |
+| sglang-2b-bf16-default | triage | 8 | 456 | 878 | 1,392 | 13.7 | 0 |
+| sglang-2b-bf16-default | triage | 16 | 522 | 1,974 | 5,368 | 16.6 | 0 |
+| sglang-2b-bf16-default | triage | 32 | 520 | 9,612 | 10,626 | 16.5 | 0 |
+| sglang-2b-bf16-tuned | chat | 1 | 119 | 24 | 28 | 8.3 | 0 |
+| sglang-2b-bf16-tuned | chat | 2 | 225 | 37 | 44 | 8.8 | 0 |
+| sglang-2b-bf16-tuned | chat | 4 | 437 | 63 | 66 | 8.9 | 0 |
+| sglang-2b-bf16-tuned | chat | 8 | 826 | 113 | 117 | 9.3 | 0 |
+| sglang-2b-bf16-tuned | chat | 16 | 1,335 | 154 | 228 | 11.3 | 0 |
+| sglang-2b-bf16-tuned | chat | 32 | 2,009 | 325 | 3,489 | 12.1 | 0 |
+| sglang-2b-bf16-tuned | triage | 1 | 107 | 179 | 182 | 8.5 | 0 |
+| sglang-2b-bf16-tuned | triage | 2 | 187 | 345 | 348 | 9.4 | 0 |
+| sglang-2b-bf16-tuned | triage | 4 | 317 | 610 | 677 | 10.8 | 0 |
+| sglang-2b-bf16-tuned | triage | 8 | 491 | 847 | 1,335 | 12.8 | 0 |
+| sglang-2b-bf16-tuned | triage | 16 | 636 | 1,557 | 2,652 | 17.9 | 0 |
+| sglang-2b-bf16-tuned | triage | 32 | 715 | 3,324 | 8,067 | 23.1 | 0 |
+| vllm-2b-bf16 | chat | 1 | 110 | 37 | 57 | 8.9 | 0 |
+| vllm-2b-bf16 | chat | 2 | 207 | 48 | 64 | 9.5 | 0 |
+| vllm-2b-bf16 | chat | 4 | 400 | 65 | 88 | 9.8 | 0 |
+| vllm-2b-bf16 | chat | 8 | 749 | 118 | 135 | 10.2 | 0 |
+| vllm-2b-bf16 | chat | 16 | 1,346 | 161 | 222 | 11.3 | 0 |
+| vllm-2b-bf16 | chat | 32 | 2,198 | 264 | 403 | 13.5 | 0 |
+| vllm-2b-bf16 | triage | 1 | 99 | 214 | 240 | 9.1 | 0 |
+| vllm-2b-bf16 | triage | 2 | 172 | 378 | 406 | 9.9 | 0 |
+| vllm-2b-bf16 | triage | 4 | 290 | 563 | 691 | 11.0 | 0 |
+| vllm-2b-bf16 | triage | 8 | 440 | 673 | 824 | 14.8 | 0 |
+| vllm-2b-bf16 | triage | 16 | 609 | 603 | 844 | 23.6 | 0 |
+| vllm-2b-bf16 | triage | 32 | 734 | 760 | 785 | 41.6 | 0 |
 
 ### Table 2. The 9B model at 4-bit (not identical weights)
 
-Rows: `vllm-9b-awq`, `llamacpp-9b-q4`, `ollama-9b-q4`; concurrency 1 to 8. `«RESULT»`
+| engine | workload | concurrent | tokens/s | first token p50, ms | first token p99, ms | per token p50, ms | errors |
+|---|---|---|---|---|---|---|---|
+| llamacpp-9b-q4 | chat | 1 | 76 | 121 | 123 | 12.6 | 0 |
+| llamacpp-9b-q4 | chat | 2 | 136 | 229 | 236 | 13.9 | 0 |
+| llamacpp-9b-q4 | chat | 4 | 222 | 431 | 450 | 16.3 | 0 |
+| llamacpp-9b-q4 | chat | 8 | 304 | 813 | 830 | 23.5 | 0 |
+| llamacpp-9b-q4 | triage | 1 | 60 | 752 | 785 | 12.9 | 1 |
+| llamacpp-9b-q4 | triage | 2 | 80 | 1,506 | 1,537 | 14.4 | 0 |
+| llamacpp-9b-q4 | triage | 4 | 102 | 2,326 | 2,736 | 30.3 | 0 |
+| llamacpp-9b-q4 | triage | 8 | 143 | 2,606 | 2,843 | 42.4 | 0 |
+| ollama-9b-q4 | chat | 1 | 73 | 113 | 138 | 13.4 | 0 |
+| ollama-9b-q4 | chat | 2 | 73 | 3,639 | 3,679 | 13.4 | 0 |
+| ollama-9b-q4 | chat | 4 | 73 | 10,652 | 10,700 | 13.3 | 0 |
+| ollama-9b-q4 | chat | 8 | 73 | 24,760 | 24,876 | 13.4 | 0 |
+| ollama-9b-q4 | triage | 1 | 57 | 836 | 846 | 13.6 | 0 |
+| ollama-9b-q4 | triage | 2 | 57 | 4,372 | 4,393 | 13.6 | 0 |
+| ollama-9b-q4 | triage | 4 | 57 | 11,454 | 11,502 | 13.6 | 0 |
+| ollama-9b-q4 | triage | 8 | 57 | 25,620 | 25,665 | 13.6 | 0 |
+| vllm-9b-awq | chat | 1 | 70 | 84 | 88 | 14.1 | 0 |
+| vllm-9b-awq | chat | 2 | 131 | 132 | 141 | 15.0 | 0 |
+| vllm-9b-awq | chat | 4 | 246 | 237 | 248 | 15.3 | 0 |
+| vllm-9b-awq | chat | 8 | 453 | 451 | 459 | 16.0 | 0 |
+| vllm-9b-awq | triage | 1 | 54 | 844 | 849 | 14.3 | 0 |
+| vllm-9b-awq | triage | 2 | 87 | 1,404 | 1,659 | 15.2 | 0 |
+| vllm-9b-awq | triage | 4 | 123 | 2,368 | 2,860 | 20.7 | 0 |
+| vllm-9b-awq | triage | 8 | 124 | 2,502 | 3,276 | 51.2 | 0 |
 
 ### Table 3. vLLM on the 4B model (single engine)
 
-Rows: `vllm-4b-bf16`. `«RESULT»`
+| engine | workload | concurrent | tokens/s | first token p50, ms | first token p99, ms | per token p50, ms | errors |
+|---|---|---|---|---|---|---|---|
+| vllm-4b-bf16 | chat | 1 | 53 | 63 | 72 | 18.6 | 0 |
+| vllm-4b-bf16 | chat | 2 | 100 | 84 | 96 | 19.7 | 0 |
+| vllm-4b-bf16 | chat | 4 | 193 | 142 | 150 | 20.2 | 0 |
+| vllm-4b-bf16 | chat | 8 | 358 | 262 | 274 | 21.3 | 0 |
+| vllm-4b-bf16 | chat | 16 | 647 | 338 | 507 | 23.6 | 0 |
+| vllm-4b-bf16 | chat | 32 | 820 | 724 | 7,470 | 27.4 | 0 |
+| vllm-4b-bf16 | triage | 1 | 47 | 504 | 517 | 19.0 | 0 |
+| vllm-4b-bf16 | triage | 2 | 80 | 927 | 959 | 20.7 | 0 |
+| vllm-4b-bf16 | triage | 4 | 133 | 1,301 | 1,599 | 23.5 | 0 |
+| vllm-4b-bf16 | triage | 8 | 194 | 1,393 | 1,696 | 33.3 | 0 |
+| vllm-4b-bf16 | triage | 16 | 187 | 9,802 | 10,906 | 46.6 | 0 |
+| vllm-4b-bf16 | triage | 32 | 185 | 24,054 | 29,895 | 46.5 | 0 |
 
-### Table 4. Start-up time and memory
+### Table 4. The 27B model through Ollama, split across CPU and GPU
 
-| engine | model | load time, s | GPU memory after load, MiB |
+480 s measured per point. Concurrency 1 is three repetitions; concurrency 2 is one.
+
+| workload | concurrent | tokens/s | first token p50 | whole request p50 | per token p50, ms |
+|---|---|---|---|---|---|
+| chat | 1 | 6.4 | 0.9 s | 40 s | 154 |
+| chat | 2 | 5.5 | 42 s | 83 s | 164 |
+| triage | 1 | 5.2 | 5.9 s | 38 s | 161 |
+| triage | 2 | 3.3 | 70 s | 121 s | 256 |
+
+Ollama reports the model as 46% on CPU and 54% on GPU. During the run the GPU held 11.0 GB but ran
+at a median 19% utilisation and 49 W; the CPU ran at a median 34% across 28 threads, about nine and
+a half cores.
+
+### Table 5. Start-up time, memory and power
+
+| configuration | load time, s | GPU memory after load, MiB | GPU power under load, W (median) |
 |---|---|---|---|
-| `«RESULT: from logs/record-<label>-start.log, the READY line and the line after it»` | | | |
+| vLLM 2B | 111 | 9,840 | 169 |
+| SGLang 2B, default | 54 | 8,743 | not extracted |
+| SGLang 2B, tuned | 54 | 8,611 | 169 |
+| llama.cpp 2B | 2.4 | 6,394 | 141 |
+| vLLM 4B | 89 | 10,522 | not extracted |
+| vLLM 9B AWQ | 90 | 9,778 | 178 |
+| llama.cpp 9B Q4 | 3.5 | 6,947 | 194 |
+| Ollama 9B Q4 | already loaded | 7,477 (peak) | 194 |
 
-`«PILOT»` vLLM took about 100 s to start (CUDA graph profiling), SGLang about 50 s, llama.cpp a few seconds.
-
-`«RESULT: GPU utilisation and power at saturation, from results/record/<label>-gpu.csv. plot.py does not draw these yet.»`
+vLLM and SGLang reserve most of the card at start-up whatever the model size; llama.cpp takes what
+the weights and its slots need.
 
 ## 5. The surprises
 
-Each of these is from the pilot. Keep the ones the run of record confirms, with its numbers.
-
 ### The 4B model did not fit usefully in 12 GB
 
-`«PILOT»` At full precision the 4B model takes 8.6 GB of the 12 GB. vLLM would not start until the
-vision encoder was dropped (`--language-model-only`), the memory cap raised to 0.95 and
-`--max-num-seqs 32` set, which left 1.6 GB for request state. SGLang 0.5.23 rejects
-`--language-model-only` for this model; with the weights loaded it capped itself at 3 running
+At full precision the 4B model takes 8.6 GB of the 12 GB. vLLM would not start until the vision
+encoder was dropped (`--language-model-only`), the memory cap raised to 0.95 and
+`--max-num-seqs 32` set. It then serves short prompts well (820 tokens/s at 32 concurrent) and
+long ones badly: on triage, throughput stops rising at 8 concurrent requests (about 190 tokens/s)
+and median time to first token reaches 10 s at 16 and 24 s at 32. SGLang 0.5.23 rejects
+`--language-model-only` for this model; with the full weights loaded it capped itself at 3 running
 requests and then ran out of memory during start-up. So the same-weights comparison moved to the
 2B model, and vLLM on the 4B stays as a single-engine data point.
 
 ### A hybrid model costs memory per concurrent request
 
-`«PILOT»` Qwen3.5 is a hybrid model: each request carries linear-attention state as well as the
-usual cache. Both engines size that state per concurrent request, and that sizing is what breaks
-on a small card. `«TODO: one paragraph, with the log lines from each engine that show the sizing.»`
+Qwen3.5 is a hybrid model: each request carries recurrent state as well as the usual attention
+cache. Both engines size that state per concurrent request. SGLang says so at start-up on the 2B
+model:
+
+```
+max_running_requests is capped to 12 by the mamba state cache (max_mamba_cache_size=63, 5 state slots per request)
+Mamba Cache is allocated. max_mamba_cache_size: 63, conv_state size: 0.04GB, ssm_state size: 1.12GB
+```
+
+vLLM on the 9B model, after loading 7.5 GB of weights:
+
+```
+Available KV cache memory: 1.3 GiB
+GPU KV cache size: 29,789 tokens, Maximum concurrency for 8,192 tokens per request: 3.64x
+```
+
+That second line explains the 9B triage result: with 3,084-token prompts, vLLM's throughput stops
+rising at 4 concurrent requests (123 tokens/s at 4, 124 at 8).
 
 ### vLLM and SGLang are the same until the queue starts
 
-`«PILOT»` Within about 3% up to 8 concurrent requests (chat: 778 vs 797 output tokens/s at 8).
-Above that, SGLang's default caps running requests at 13 on this card and plateaus near 1,100
-output tokens/s with seconds of queueing, while vLLM reaches 2,309 at 32 with 265 ms to first
-token. With `--mamba-ssm-dtype bfloat16` SGLang's cap rises to 26.
-`«RESULT: sglang-2b-bf16-tuned vs vllm-2b-bf16. Does one flag close the gap?»`
+Up to 8 concurrent requests they are within 3% (chat at 8: vLLM 749, SGLang default 767, SGLang
+tuned 826 tokens/s). Above that, SGLang at defaults runs 12 requests at a time on this card and
+levels off near 990 tokens/s with seconds of queueing, while vLLM reaches 2,198 at 32 with 264 ms
+to first token. Storing the recurrent state at half precision and raising the request cap
+(`--mamba-ssm-dtype bfloat16 --max-running-requests 32`) takes SGLang to 2,009 tokens/s at 32, 9%
+behind vLLM, with a worse tail: p99 time to first token 3.5 s against vLLM's 0.4 s. On long
+prompts the two finish together (triage at 32: vLLM 734, SGLang tuned 715), but SGLang's median
+first token takes 3.3 s against vLLM's 0.8 s.
 
 ### llama.cpp keeps up for one stream and falls behind under load
 
-`«PILOT»` Same weights as BF16 GGUF, 32 slots: 108 output tokens/s for one stream (vLLM 116), 887
-at 32 (vLLM 2,309). One request error at triage concurrency 2, not yet explained.
-`«RESULT: does the error recur? If so, what is it?»`
+Same weights as a BF16 GGUF, 32 slots: 108 tokens/s for one stream (vLLM 111), 535 at 8 (vLLM 749)
+and 890 at 32 (vLLM 2,198). It starts in under three seconds and uses 6.4 GB where the others
+reserve 9 to 10.
 
 ### Ollama as I had it deployed serves one request at a time
 
-`«PILOT»` 9B Q4_K_M with `OLLAMA_NUM_PARALLEL=1`: 72 output tokens/s regardless of load. Requests
-queue, so time to first token is 3.6 s at 2 concurrent and 25 s at 8.
-`«RESULT: llamacpp-9b-q4 and vllm-9b-awq on the same card. Did the AWQ model leave room for request state at all? overnight.sh expects it may not; the start log is the result either way.»`
+9B at Q4_K_M with `OLLAMA_NUM_PARALLEL=1`: 73 tokens/s at every concurrency. Requests queue, so
+median time to first token is 3.6 s at 2 concurrent, 10.7 s at 4 and 24.8 s at 8. The same file
+format under llama.cpp with 8 slots gives 304 tokens/s at 8 with 0.8 s to first token. vLLM with
+the AWQ build gives 453. For one request at a time all three are within 10% of each other
+(73, 77, 70).
+
+On long prompts the order changes. vLLM runs out of cache room and llama.cpp passes it at 8
+concurrent (143 against 124 tokens/s).
+
+### A model that spills onto the CPU is ten times slower, and the GPU idles
+
+The 27B model is 17 GB at 4-bit. Ollama puts 54% of it on the GPU and the rest on the CPU, and the
+CPU half sets the pace: 6.4 tokens/s against the 9B model's 73, with the GPU at 19% utilisation.
+A 256-token answer takes 40 seconds. A second request arriving at the same time waits 42 seconds
+for its first token. With two requests in flight the measured rate also fell (5.5 tokens/s on
+chat, 3.3 on triage, time per token up from 161 to 256 ms on triage); that is one repetition and I
+have not explained it.
 
 ### Start-up time is part of the cost
 
-`«PILOT»` About 100 s for vLLM, 50 s for SGLang, a few seconds for llama.cpp. On a machine where
+About 110 s for vLLM on the 2B model, 54 s for SGLang, under 4 s for llama.cpp. On a machine where
 the GPU changes hands every evening, that is paid daily.
 
 ## 6. When to pick which
 
-`«RESULT: the decision rule. Write it only from the run of record.»` The question this was run to
-answer: what is the highest capability I can get on this machine, at what performance, and what
-would it let me do? Most of my use is asynchronous or scheduled, so capability outranks response
-time.
+The question this was run to answer: what is the highest capability I can get on this machine, at
+what performance, and what would it let me do? Most of my use is asynchronous or scheduled, so
+capability outranks response time.
 
-- One user, one request at a time: `«RESULT»`
-- Scheduled jobs that overlap, or several agents at once: `«RESULT»`
-- A card where the model barely fits: `«RESULT»`
-- What I am changing on my own machine as a result: `«RESULT»`
+- **One user, one request at a time:** it does not matter. Ollama, llama.cpp and vLLM are within
+  10% on the 9B model. Keep whichever is easiest to run.
+- **Scheduled jobs that overlap, or several agents at once:** a batching engine. On the 9B model
+  that is six times the throughput at 8 concurrent short requests (vLLM), or four times with
+  llama.cpp and no change of file format. For long prompts on this card llama.cpp is the safer
+  choice above 4 concurrent requests.
+- **A card where the model barely fits:** check how much memory is left for request state before
+  trusting any concurrency number. The 4B at full precision and the 9B AWQ on long prompts both
+  stopped scaling at 4 to 8 concurrent requests for that reason.
+- **The largest model, for overnight work:** the 27B is usable at 6 tokens/s if nothing is
+  waiting on it. A report of 2,000 output tokens takes a little over five minutes. It cannot
+  share the machine: a second request queues behind the first for most of a minute, and it uses
+  about a third of the CPU while it runs.
+- **What I am changing on my own machine:** `«TODO: Ryan's decision. The data supports raising OLLAMA_NUM_PARALLEL or serving the 9B model from llama.cpp or vLLM for the overlapping scheduled jobs, and keeping the 27B for single overnight jobs.»`
 
-Not measured here, planned as a follow-up: the 27B model I also run, which is 17 GB and so splits
-across GPU and CPU.
+Not measured: output quality. Every number here is speed. Whether the 27B model's answers are
+worth ten times the wait over the 9B is a separate question.
 
 ## 7. Reproduce it
 
 `«TODO: write when the repository goes public.»` Outline:
 
 1. What you need: an NVIDIA GPU with Docker and the NVIDIA container runtime, `uv`, `jq`.
-2. Download the models (`«TODO: commands, with revisions»`).
+2. Download the models (`fetch.sh`).
 3. `./engine.sh start vllm 2b-bf16`, then `./sweep.sh <label> http://localhost:18000 m '<extra json>'`.
 4. `./report.sh results` and `uv run plot.py results`.
-5. The full overnight protocol is `overnight.sh`.
-6. Raw results for every table in this report are in `«TODO: where the run-of-record results are published»`.
+5. The full protocol is `overnight.sh`; `run27.sh` is the 27B measurement and `xcheck.sh` the cross-check.
+6. Per-run summaries for every table are in `results-record/`.
 
 ## Checklist before publishing
 
-- [ ] Every `«PILOT»` replaced by a run-of-record number, or removed.
-- [ ] Every `«RESULT»` and `«TODO»` filled.
-- [ ] GuideLLM cross-check done and its row in section 3.
-- [ ] Repetition spread stated; any point too noisy to rank is called out.
-- [ ] Figures regenerated from `results/record`.
-- [ ] Repository made public.
+- [x] Run-of-record numbers in every table.
+- [x] Figures regenerated from the run of record.
+- [x] Repetition spread stated.
+- [x] 27B measurement.
+- [x] GuideLLM cross-check row in section 3.
+- [ ] Hardware and model-file facts marked `«TODO»` confirmed.
+- [ ] Reproduce the four llama.cpp dropped requests (probable keep-alive reuse; unproven).
+- [ ] Decision in section 6.
+- [ ] README, then make the repository public.
