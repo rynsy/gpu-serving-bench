@@ -70,7 +70,7 @@ async def one(client, args, i, t0):
                         rec["stamps"].append(time.perf_counter() - t0)
                     elif delta.get("content"):
                         rec["stamps"].append(time.perf_counter() - t0)
-    except Exception as e:  # noqa: BLE001 - record and keep the run going
+    except Exception as e:
         rec["err"] = f"{type(e).__name__}: {e}"
     rec["end"] = time.perf_counter() - t0
     return rec
