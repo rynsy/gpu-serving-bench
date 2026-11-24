@@ -49,13 +49,13 @@ One machine, one consumer GPU, engines run one at a time.
 
 | | |
 |---|---|
-| GPU | NVIDIA GeForce RTX 4070, 12 GB (driver 580.159.03) `«TODO: confirm with nvidia-smi»` |
+| GPU | NVIDIA GeForce RTX 4070, 12 GB (12,282 MiB, driver 580.159.03; `nvidia-smi`, 2026-11-23) |
 | Host | Intel Core i7-14700 (20 cores, 28 threads), 62 GB RAM, Linux 7.0, Docker 29.9.3 |
 | vLLM | `vllm/vllm-openai:v0.32.0` |
 | SGLang | `lmsysorg/sglang:v0.5.23-runtime` |
 | llama.cpp | `ghcr.io/ggml-org/llama.cpp@sha256:d154fba060de774527c436ffecf74a64444874bfae2ad57b4be8faa7c52fb40c` (tag `server-cuda`, pulled 2026-11-12) |
 | Ollama | `ollama/ollama:0.40.11`, as deployed: `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`, flash attention on, 32,768-token context |
-| Model, same-weights comparison | `Qwen/Qwen3.5-2B`, full precision (BF16), revision `15852e8c1636`; for llama.cpp the same weights as `Qwen3.5-2B-BF16.gguf` (sha256 `dc11be2c…9f1`) `«TODO: confirm the GGUF repository; the 4B and 9B files came from unsloth»` |
+| Model, same-weights comparison | `Qwen/Qwen3.5-2B`, full precision (BF16), revision `15852e8c1636`; for llama.cpp the same weights as `Qwen3.5-2B-BF16.gguf` from `unsloth/Qwen3.5-2B-GGUF` (commit `f6d5376b`, sha256 `dc11be2c…9f1`) |
 | Model, single-engine data point | `Qwen/Qwen3.5-4B`, full precision, revision `851bf6e806`, vLLM only |
 | Model, what I run daily | Qwen3.5-9B at 4-bit: `cyankiwi/Qwen3.5-9B-AWQ-4bit` for vLLM; `Qwen3.5-9B-Q4_K_M.gguf` from `unsloth/Qwen3.5-9B-GGUF` (sha256 `03b74727…7e8`) for llama.cpp; Ollama's own `qwen3.5:9b` |
 | Model, the largest I run | Ollama `qwen3.5:27b` (27.8B parameters, Q4_K_M, 17 GB) |
@@ -395,7 +395,7 @@ worth ten times the wait over the 9B is a separate question.
 - [x] Repetition spread stated.
 - [x] 27B measurement.
 - [x] GuideLLM cross-check row in section 3.
-- [ ] Hardware and model-file facts marked `«TODO»` confirmed.
+- [x] Hardware and model-file facts marked `«TODO»` confirmed.
 - [ ] Reproduce the four llama.cpp dropped requests (probable keep-alive reuse; unproven).
 - [ ] Decision in section 6.
 - [ ] README, then make the repository public.
