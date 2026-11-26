@@ -372,7 +372,7 @@ capability outranks response time.
   waiting on it. A report of 2,000 output tokens takes a little over five minutes. It cannot
   share the machine: a second request queues behind the first for most of a minute, and it uses
   about a third of the CPU while it runs.
-- **What I am changing on my own machine:** `«TODO: Ryan's decision. The data supports raising OLLAMA_NUM_PARALLEL or serving the 9B model from llama.cpp or vLLM for the overlapping scheduled jobs, and keeping the 27B for single overnight jobs.»`
+- **What I am changing on my own machine:** replacing Ollama with llama.cpp behind llama-swap, a small proxy that starts the right `llama-server` for each request and unloads the previous one, so one 12 GB card still serves several models one at a time. The 9B gets parallel slots, which is where llama.cpp's 304 tokens/s against Ollama's 73 came from. The 27B keeps partial GPU offload for single overnight jobs. I chose llama.cpp over vLLM for the 9B because it starts in seconds rather than about 100 s, and swapping models is the normal case on this card. I didn't measure raising `OLLAMA_NUM_PARALLEL`. Ollama reserves the full context per slot, and on a 12 GB card that pushes layers onto the CPU, so I took the engine that had already been measured. `«TODO: replace with the post-migration numbers.»`
 
 Not measured: output quality. Every number here is speed. Whether the 27B model's answers are
 worth ten times the wait over the 9B is a separate question.
@@ -397,5 +397,5 @@ worth ten times the wait over the 9B is a separate question.
 - [x] GuideLLM cross-check row in section 3.
 - [x] Hardware and model-file facts marked `«TODO»` confirmed.
 - [ ] Reproduce the four llama.cpp dropped requests (probable keep-alive reuse; unproven).
-- [ ] Decision in section 6.
+- [x] Decision in section 6.
 - [ ] README, then make the repository public.
