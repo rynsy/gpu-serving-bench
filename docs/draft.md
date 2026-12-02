@@ -372,7 +372,31 @@ capability outranks response time.
   waiting on it. A report of 2,000 output tokens takes a little over five minutes. It cannot
   share the machine: a second request queues behind the first for most of a minute, and it uses
   about a third of the CPU while it runs.
-- **What I am changing on my own machine:** replacing Ollama with llama.cpp behind llama-swap, a small proxy that starts the right `llama-server` for each request and unloads the previous one, so one 12 GB card still serves several models one at a time. The 9B gets parallel slots, which is where llama.cpp's 304 tokens/s against Ollama's 73 came from. The 27B keeps partial GPU offload for single overnight jobs. I chose llama.cpp over vLLM for the 9B because it starts in seconds rather than about 100 s, and swapping models is the normal case on this card. I didn't measure raising `OLLAMA_NUM_PARALLEL`. Ollama reserves the full context per slot, and on a 12 GB card that pushes layers onto the CPU, so I took the engine that had already been measured. `«TODO: replace with the post-migration numbers.»`
+- **What I changed on my own machine:** I replaced Ollama with llama.cpp behind llama-swap, a small proxy that starts the right `llama-server` for each request and unloads the previous one, so one 12 GB card still serves several models one at a time. The 9B gets parallel slots, which is where llama.cpp's 304 tokens/s against Ollama's 73 came from. The 27B keeps partial GPU offload for single overnight jobs. I chose llama.cpp over vLLM for the 9B because it starts in seconds rather than about 100 s, and swapping models is the normal case on this card. I didn't measure raising `OLLAMA_NUM_PARALLEL`. Ollama reserves the full context per slot, and on a 12 GB card that pushes layers onto the CPU, so I took the engine that had already been measured.
+
+  Re-measured after the switch (2026-12-02, same harness, prompts and point lengths, against the
+  deployed server with live traffic on it; `results-record/swap/`, `runswap.sh`):
+
+  | Model, workload | Concurrent | Ollama as deployed | llama-swap as deployed |
+  |---|---|---|---|
+  | 9B chat | 1 | 73 tok/s, 0.11 s to first token | 72 tok/s, 0.12 s |
+  | 9B chat | 8 | 73 tok/s, 25 s | **282 tok/s, 0.9 s** |
+  | 9B triage (3k-token prompts) | 8 | 57 tok/s, 26 s | **133 tok/s, 2.4 s** |
+  | 27B chat | 1 | 6.4 tok/s, 40 s per answer | **4.5 tok/s, 57 s** |
+  | 27B triage | 1 | 5.2 tok/s | 3.9 tok/s |
+
+  The 9B did what the benchmark said it would: about 3.9 times Ollama at 8 concurrent requests,
+  and the wait for a first token fell from 25 s to under a second. It runs about 7% below the
+  benchmark's llama.cpp (282 against 304), which I put down to the production settings: a
+  131,072-token context, a quantized KV cache and the vision projector loaded.
+
+  The 27B got slower: 4.5 tokens/s against Ollama's 6.4, so a 256-token answer takes 57 s instead
+  of 40. The two set-ups are not the same. Ollama gave it a 32,768-token context and put 54% of the
+  weights on the GPU. My llama-swap config gives it a 131,072-token context, 28 of 64 layers on the
+  GPU and 8 CPU threads, and the CPU was less busy (29% against 41% user time). I haven't yet
+  separated the context size from the thread count. For overnight jobs the loss is minutes, not a
+  failure, but it is a regression I caused, and the next change is to give the 27B the context it
+  actually needs.
 
 Not measured: output quality. Every number here is speed. Whether the 27B model's answers are
 worth ten times the wait over the 9B is a separate question.
