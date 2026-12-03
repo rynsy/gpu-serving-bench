@@ -11,10 +11,12 @@ curl -sf -m 5 "$SWAP/v1/models" >/dev/null || { log "llama-swap not reachable"; 
 warm() { curl -s -m 900 "$SWAP/v1/chat/completions" -H 'content-type: application/json' \
   -d "{\"model\":\"$1\",\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}" >/dev/null; }
 
+if [ -z "${ONLY27:-}" ]; then  # ONLY27=1 re-runs just the 27B half
 export OUT=results/swap REPS=3 DURATION=60 WARMUP=15
 log "warm 9b"; warm qwen3.5-9b
 log "start swap-9b-q4 (llama-swap as deployed: -np 8 -kvu -c 131072, reasoning off)"
 CONC="1 2 4 8" ./sweep.sh swap-9b-q4 "$SWAP" qwen3.5-9b '{}' >> logs/runswap.log 2>&1
+fi
 
 export OUT=results/swap27 DURATION=480 WARMUP=30
 mkdir -p "$OUT"
