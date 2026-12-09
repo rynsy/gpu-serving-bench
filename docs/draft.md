@@ -379,14 +379,68 @@ worth ten times the wait over the 9B is a separate question.
 
 ## 7. Reproduce it
 
-`«TODO: write when the repository goes public.»` Outline:
+The harness is in `«REPO_URL»`. It is a handful of shell scripts around one Python load
+generator, written for one machine; nothing in it is packaged.
 
-1. What you need: an NVIDIA GPU with Docker and the NVIDIA container runtime, `uv`, `jq`.
-2. Download the models (`fetch.sh`).
-3. `./engine.sh start vllm 2b-bf16`, then `./sweep.sh <label> http://localhost:18000 m '<extra json>'`.
-4. `./report.sh results` and `uv run plot.py results`.
-5. The full protocol is `overnight.sh`; `run27.sh` is the 27B measurement and `xcheck.sh` the cross-check.
-6. Per-run summaries for every table are in `results-record/`.
+**Check my numbers without a GPU.** The per-run summaries behind Tables 1 to 4 are committed
+(`results-record/*-summary.jsonl`, `results-record/27b/`). These two commands rebuild the tables and
+figures from them:
+
+```
+./report.sh results-record          # Tables 1-3: median-throughput run of each point
+./report.sh results-record/27b      # Table 4
+uv run plot.py results-record --out /tmp/figures
+```
+
+Table 5 (load time, memory, power) comes from the engine start logs and the once-a-second GPU
+samples, which are not in the repository.
+
+**Run it on your own card.** You need an NVIDIA GPU, Docker with the NVIDIA container runtime,
+`nvidia-smi`, `uv`, `jq`, `bc` and `curl`.
+
+1. Make the working directories. `engine.sh` reads models from `$ROOT` (default
+   `~/scratch/gpu-benchmark`): `mkdir -p $ROOT/{hf,gguf,logs}`.
+2. Download the models. `engine.sh` starts every container with `HF_HUB_OFFLINE=1`, so they must be
+   on disk first:
+
+   ```
+   export HF_HOME=$ROOT/hf
+   uvx --from huggingface_hub hf download Qwen/Qwen3.5-2B --revision 15852e8c16360a2fea060d615a32b45270f8a8fc
+   uvx --from huggingface_hub hf download Qwen/Qwen3.5-4B --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
+   uvx --from huggingface_hub hf download cyankiwi/Qwen3.5-9B-AWQ-4bit
+   uvx --from huggingface_hub hf download unsloth/Qwen3.5-2B-GGUF Qwen3.5-2B-BF16.gguf --local-dir $ROOT/gguf
+   uvx --from huggingface_hub hf download unsloth/Qwen3.5-9B-GGUF Qwen3.5-9B-Q4_K_M.gguf --local-dir $ROOT/gguf
+   sha256sum $ROOT/gguf/*.gguf
+   ```
+
+   The GGUF checksums should be `dc11be2ca4519954a3e4b013ef59497b5522209987d67891851113eda89619f1`
+   (2B BF16) and `03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8` (9B Q4_K_M).
+   `engine.sh` asks for each model's `main` revision from the cache, so if a repository's `main`
+   has moved since November 2026, download the revision above and point
+   `$ROOT/hf/hub/models--<org>--<name>/refs/main` at it.
+3. Fetch `bench.py`'s one dependency once while online: `uv run --with httpx python -c 'import httpx'`.
+   `sweep.sh` runs `uv` offline so a network drop cannot fail a run halfway through the night.
+4. Start one engine and sweep it. The extra JSON is what the run of record sent to vLLM, SGLang and
+   llama.cpp (thinking off, full output length):
+
+   ```
+   ./engine.sh start vllm 2b-bf16
+   DURATION=60 REPS=3 OUT=results ./sweep.sh vllm-2b-bf16 http://localhost:18000 m \
+     '{"chat_template_kwargs":{"enable_thinking":false},"ignore_eos":true}'
+   ./engine.sh stop
+   ```
+
+   `sweep.sh` defaults to 90 s per point; the run of record used 60. Engines are `vllm`, `sglang`
+   and `llamacpp`; model keys are `2b-bf16`, `4b-bf16`, `9b-awq` and `9b-q4`. Extra engine flags go
+   in `VLLM_ARGS`, `SGLANG_ARGS`, `LLAMACPP_ARGS`, `VLLM_MEM` and `SLOTS`.
+5. `./report.sh results` prints the table; `uv run plot.py results` draws the figures.
+
+`overnight.sh` is the exact sequence of configurations and flags behind the run of record, and
+`xcheck.sh` is the GuideLLM cross-check (`CROSSCHECK.md`). Both, and `run27.sh` for the 27B, are a
+record of what ran here rather than scripts to run as they are: they scale an Ollama deployment
+in my Kubernetes cluster down and up with `kubectl` and point at its in-cluster address. To measure
+your own Ollama, point `sweep.sh` at it with `'{"think":false,"reasoning_effort":"none"}'` as the
+extra JSON.
 
 ## Checklist before publishing
 
