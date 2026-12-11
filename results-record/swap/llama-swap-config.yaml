@@ -1,20 +1,20 @@
 # A 17 GB 27B load from local disk takes ~10 s; 600 s is for a cold page cache.
 healthCheckTimeout: 600
-# upstream = llama-server's own log (CUDA errors, OOM) so the Loki alert sees it.
+# upstream = llama-server's own log (CUDA errors, OOM) so log-based alerting sees it.
 logToStdout: "proxy,upstream"
-# Free the GPU after 10 idle minutes, as Ollama's keep_alive did (Jellyfin
-# NVENC shares the card).
+# Free the GPU after 10 idle minutes, as Ollama's keep_alive did (another
+# GPU user on the host shares the card).
 globalTTL: 600
 macros:
   server: >-
     /app/llama-server --host 127.0.0.1 --port ${PORT} --no-webui
     --jinja -fa on --cache-type-k q8_0 --cache-type-v q8_0
 models:
-  # Hermes' conversational route, log-triage, sre-agent, brag-capture (incl. vision).
+  # Interactive route: an agent's conversational requests and small background jobs (incl. vision).
   # 8 slots share one 131072-token KV pool (-kvu): any single request may use
-  # the full 131072 window Hermes is configured for; when concurrent requests
+  # the full 131072 window the agent is configured for; when concurrent requests
   # together exceed the pool, the later one waits instead of being truncated.
-  # 9.9 GB VRAM loaded. Thinking is off server-side (LiteLLM's
+  # 9.9 GB VRAM loaded. Thinking is off server-side (the API gateway's
   # reasoning_effort=none mapping was Ollama-specific).
   qwen3.5-9b:
     cmd: >-
@@ -24,7 +24,7 @@ models:
       --reasoning off
     # llama-server closes keep-alive connections after a stream (llama-swap #1205)
     disableKeepAlives: true
-  # Hermes' quality route (multi-tool cron jobs, fallback), wiki-maintainer.
+  # Quality route: the agent's multi-tool scheduled jobs and fallback.
   # Thinking on. 28 of 64 layers on the GPU (10.6 GB VRAM incl. the 131072
   # KV cache), the rest on CPU: ~5.2 tokens/s; 30 layers left only 1 GB
   # free for no gain. -t 8: more threads did not help (memory-bound).

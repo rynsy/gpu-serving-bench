@@ -22,8 +22,8 @@ pre-0.7 flags (`--target`, `--rate-type`, `--max-seconds`) and no longer work.
 
 ## Where to run it
 
-On unit1, next to the engine. The engine listens on `127.0.0.1:18000` only, and running the load
-generator over Wi-Fi through an SSH tunnel would add network time to every time-to-first-token sample.
+On the GPU host, next to the engine. The engine listens on `127.0.0.1:18000` only, and running the load
+generator from another machine through an SSH tunnel would add network time to every time-to-first-token sample.
 Run it in the same engine session as a fresh `bench.py` point, one after the other, so both tools see
 the same warm engine. Ollama must be off the GPU, as for any other run.
 
