@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 export OUT=results/record27 DURATION=480 WARMUP=30
-OLLAMA=http://10.43.102.253:11434
+OLLAMA=${OLLAMA:?set OLLAMA to the base URL of the deployed Ollama, e.g. http://host:11434}
 MODEL=qwen3.5:27b
 X='{"think":false,"reasoning_effort":"none"}'
 mkdir -p "$OUT" logs
