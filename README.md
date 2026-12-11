@@ -28,7 +28,7 @@ Headline numbers from the run of record (output tokens/s, chat workload, about 2
 | Host | Intel Core i7-14700 (20 cores, 28 threads), 62 GB RAM, Linux 7.0, Docker 29.9.3 |
 
 The model keys and memory settings in `engine.sh` and `overnight.sh` are sized for 12 GB. On a
-smaller card the 4B and 9B configurations may not start; on a larger one they leave memory unused.
+smaller card the 4B and 9B configurations may not start.
 
 ## What is here
 
@@ -45,10 +45,10 @@ smaller card the 4B and 9B configurations may not start; on a larger one they le
 | `xcheck.sh`, `CROSSCHECK.md` | One point measured again with GuideLLM 0.8.1. |
 | `results-record/` | Per-run summaries for every point in the report, the 27B run, the llama-swap run with its config, the cross-check and the figures. |
 
-`overnight.sh`, `run27.sh`, `runswap.sh` and `xcheck.sh` are kept as the record of what ran. The
-first two and `xcheck.sh` scale an Ollama deployment in a Kubernetes cluster with `kubectl`;
-`overnight.sh` and `run27.sh` need `OLLAMA`, and `runswap.sh` needs `SWAP`, set to the base URL of
-the server to measure. They will not run elsewhere unchanged.
+`overnight.sh`, `run27.sh`, `runswap.sh` and `xcheck.sh` are kept as the record of what ran. `overnight.sh` and `xcheck.sh` scale an Ollama deployment in a Kubernetes cluster down and up with
+`kubectl`, and `run27.sh` queries it the same way. `overnight.sh` and `run27.sh` need `OLLAMA`, and
+`runswap.sh` needs `SWAP`, set to the base URL of the server to measure. They will not run
+elsewhere unchanged.
 
 ## The result files
 
@@ -137,7 +137,7 @@ https://github.com/rynsy/gpu-serving-bench/issues with:
 
 - the card's name and memory;
 - the output of `./report.sh results`;
-- the `results/*-summary.jsonl` files, attached.
+- the `results/*-summary.jsonl` files, attached (zip them if GitHub refuses the extension).
 
 ## License
 
