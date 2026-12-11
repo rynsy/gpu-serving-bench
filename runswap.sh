@@ -3,7 +3,7 @@
 # workloads and point lengths as the run of record (9B: overnight.sh; 27B: run27.sh).
 set -uo pipefail
 cd "$(dirname "$0")"
-SWAP=http://10.43.133.194:8080
+SWAP=${SWAP:?set SWAP to the base URL of the deployed llama-swap, e.g. http://host:8080}
 NOTHINK='{"chat_template_kwargs":{"enable_thinking":false}}'
 mkdir -p logs
 log() { echo "$(date +%F\ %T) $*" | tee -a logs/runswap.log; }

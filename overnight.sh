@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# overnight.sh: the run of record. Waits until START (default 02:05, after the cluster's own
-# 02:00 Ollama scale-up), takes Ollama off the GPU, runs every configuration with the full
+# overnight.sh: the run of record. Waits until START (default 02:05, a quiet hour
+# on the host), takes Ollama off the GPU, runs every configuration with the full
 # protocol, then puts Ollama back and measures it as deployed. Ollama is restored on any exit.
 set -uo pipefail
 cd "$(dirname "$0")"
 START=${START:-02:05}
 export OUT=results/record REPS=3 DURATION=60 WARMUP=15
 X='{"chat_template_kwargs":{"enable_thinking":false},"ignore_eos":true}'
-OLLAMA=http://10.43.102.253:11434
+OLLAMA=${OLLAMA:?set OLLAMA to the base URL of the deployed Ollama, e.g. http://host:11434}
 log() { echo "$(date +%F\ %T) $*" | tee -a logs/overnight.log; }
 
 now=$(date +%s); at=$(date -d "$START" +%s); (( at <= now )) && at=$(date -d "tomorrow $START" +%s)

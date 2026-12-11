@@ -3,7 +3,7 @@
 # Runs both workloads across the concurrency list, REPS times each, and samples the GPU once a second.
 # Env: CONC="1 2 4 8 16 32" REPS=3 DURATION=90 WARMUP=15 OUT=results
 set -uo pipefail
-export UV_OFFLINE=1  # runs must not depend on the network (unit1 is on Wi-Fi)
+export UV_OFFLINE=1  # runs must not depend on the network (the host's network link can drop)
 label=$1 url=$2 model=$3 extra=${4:-'{}'}
 CONC=${CONC:-"1 2 4 8 16 32"} REPS=${REPS:-3} DURATION=${DURATION:-90} WARMUP=${WARMUP:-15} OUT=${OUT:-results}
 mkdir -p "$OUT"
