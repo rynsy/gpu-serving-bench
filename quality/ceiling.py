@@ -21,14 +21,14 @@ import argparse, json, os, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from replay import ACTION_TOOLS, recorded_calls  # noqa: E402
 
-FRAME = """[Evaluation note, not from Ryan] You cannot call tools here. The calls below were already made for \
+FRAME = """[Evaluation note, not from the user] You cannot call tools here. The calls below were already made for \
 this request and these are their results, in order. Calls that change something (writes, cron changes, restarts, \
 downloads, requests) are not executed in this evaluation: if you would make one, write the exact call (tool name and \
-arguments) and say it has not been run yet. Now write the reply you would send Ryan."""
+arguments) and say it has not been run yet. Now write the reply you would send the user."""
 
 
 def build(task, turn, shape, keep, cut):
-    system = shape["system"]["content"][:cut] + "\n\nSource: Signal DM with Ryan."
+    system = shape["system"]["content"][:cut] + "\n\nSource: direct message with the user."
     if task.get("context"):
         system += "\n\nEarlier in this conversation: " + task["context"]
     catalogue = "\n".join(f"- {t['function']['name']}: {(t['function'].get('description') or '').splitlines()[0][:160] if t['function'].get('description') else ''}"
