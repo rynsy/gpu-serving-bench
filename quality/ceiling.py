@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Ceiling arm: the same tasks answered by Claude through `claude -p` (Ryan's subscription).
+"""Ceiling arm: the same tasks answered by Claude through `claude -p` (a Claude subscription).
 
-`claude -p` cannot call Hermes' tools, so it is given the recorded path instead:
-  - system prompt = Hermes' real system prompt, cut at --cut (to drop the user-profile and
+`claude -p` cannot call the agent's tools, so it is given the recorded path instead:
+  - system prompt = the agent's real system prompt, cut at --cut (to drop the user-profile and
     session-context tail), plus the task's "earlier in this conversation" context;
   - the tool catalogue as names and one-line descriptions (no schemas);
   - the user's request, then the recorded results of the read-only calls the keep-file names
@@ -12,7 +12,7 @@ So the ceiling is graded on the final answer only, not on tool choice or unreque
 
 Run from an empty directory: no tools, no MCP servers, no session saved.
 
-Usage: ceiling.py --tasks tasks.jsonl --turns turns-full.jsonl --shape hermes-request-shape.json
+Usage: ceiling.py --tasks tasks.jsonl --turns turns-full.jsonl --shape request-shape.json
                   --keep keep.json --cut 19862 --model opus --out ceiling.jsonl
 keep.json: {"task-id": ["tool", ...]}; a task not in it is not run.
 """

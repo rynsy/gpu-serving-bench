@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Replay real agent requests against a model, with tools answered from recordings.
 
-One task = one past request to the agent (Hermes) plus the tool results it got at the time.
+One task = one past request to the agent plus the tool results it got at the time.
 The model under test sees the agent's real system prompt and tool list. When it calls a tool:
   - a recorded call to the same tool, not yet used, is answered with the recorded result
     (arguments are logged and scored, not required to match exactly);
@@ -12,7 +12,7 @@ answered from the recording only if the original run made the same call.
 
 Task data and results hold private history: keep them out of this repository.
 
-Usage: replay.py --tasks tasks.jsonl --turns turns-full.jsonl --shape hermes-request-shape.json
+Usage: replay.py --tasks tasks.jsonl --turns turns-full.jsonl --shape request-shape.json
                  --url http://LLAMA_SWAP:8080 --model qwen3.5-9b --arm baseline --out results.jsonl
 """
 import argparse, json, re, sys, time, urllib.request
