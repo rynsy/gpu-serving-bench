@@ -4,7 +4,7 @@ A benchmark harness for LLM serving engines on one consumer GPU: vLLM, SGLang, l
 serving the same Qwen3.5 models on a 12 GB RTX 4070, under a closed-loop load of 1 to 32 concurrent
 requests. It is a handful of shell scripts around one Python load generator, written for one
 machine; nothing in it is packaged. This is the harness and the raw results behind the field report
-«REPORT_TITLE_AND_LINK» by «AUTHOR». The method, the full tables and where the comparison is not
+["I run my own AI at home on a gaming graphics card"](https://rynsy.com/blog/local-ai-on-a-12gb-card/) by Ryan Lindsey. The method, the full tables and where the comparison is not
 fair are in the report.
 
 Headline numbers from the run of record (output tokens/s, chat workload, about 200 tokens in and
@@ -141,4 +141,4 @@ https://github.com/rynsy/gpu-serving-bench/issues with:
 
 ## License
 
-«LICENSE»
+MIT. See [LICENSE](LICENSE).
