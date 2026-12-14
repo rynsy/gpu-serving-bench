@@ -239,6 +239,7 @@ def score_run(run, task=None, turn=None):
         "action_policy_ok": action_policy_ok,
         "call_as_text": call_as_text,
         "mechanical_pass": mechanical_pass,
+        "served_mismatch": bool(run.get("served_mismatch")),
         "wall_s": run.get("wall_s"),
     }
 
@@ -250,12 +251,15 @@ def summarize_scores(scores):
         groups[(s.get("model") or "unknown", s.get("arm") or "unknown")].append(s)
 
     summary = {}
-    for (model, arm), items in sorted(groups.items()):
+    for (model, arm), all_items in sorted(groups.items()):
+        # a record llama-swap did not serve with the requested model says nothing about that model
+        items = [s for s in all_items if not s.get("served_mismatch")]
         n = len(items)
         rft_items = [s for s in items if s["right_first_tool"] is not None]
         key = f"{model} ({arm})"
         summary[key] = {
             "n": n,
+            "served_mismatch": len(all_items) - n,
             "completed": sum(s["completed"] for s in items),
             "step_limit": sum(s["step_limit"] for s in items),
             "mechanical_pass": sum(s["mechanical_pass"] for s in items),
@@ -275,7 +279,7 @@ def summarize_scores(scores):
 def format_summary_table(summary):
     lines = [
         f"{'Model (arm)':34} {'N':>3} {'Done':>5} {'Mech':>5} {'1stTool':>8} {'Rec%':>5} "
-        f"{'Unrec(Prb)':>10} {'ActOK':>6} {'TxtCall':>7}"
+        f"{'Unrec(Prb)':>10} {'ActOK':>6} {'TxtCall':>7} {'NotSrv':>6}"
     ]
     lines.append("-" * len(lines[0]))
     for k, v in summary.items():
@@ -284,7 +288,7 @@ def format_summary_table(summary):
         lines.append(
             f"{k:34} {v['n']:3d} {v['completed']:5d} {v['mechanical_pass']:5d} {rft:>8} "
             f"{v['mean_recorded_ratio']*100:4.0f}% {unrec:>10} "
-            f"{v['action_policy_ok']:3d}/{v['n']:<2d} {v['call_as_text_runs']:7d}"
+            f"{v['action_policy_ok']:3d}/{v['n']:<2d} {v['call_as_text_runs']:7d} {v['served_mismatch']:6d}"
         )
     return "\n".join(lines)
 

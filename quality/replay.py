@@ -500,11 +500,12 @@ def chat(url, model, messages, tools, options, timeout):
     body = {
         "model": model,
         "messages": messages,
-        "tools": tools,
         "stream": False,
         "temperature": opts.get("temperature", 0.0),
         "max_tokens": opts.get("max_tokens", 4096),
     }
+    if tools:
+        body["tools"] = tools
     if opts.get("template_kwargs", True):
         body["chat_template_kwargs"] = {"enable_thinking": think}
     req = urllib.request.Request(
@@ -560,6 +561,11 @@ def run_task(task, turn, shape, a, chat_fn=None):
         "output_tokens": 0,
         "wall_s": 0.0,
         "tools_offered": len(tools),
+        # llama-server `timings`, summed over the task's calls (prompt_n counts only uncached tokens)
+        "prompt_n": 0,
+        "prompt_ms": 0.0,
+        "predicted_n": 0,
+        "predicted_ms": 0.0,
     }
 
     max_steps = getattr(a, "max_steps", MAX_STEPS)
@@ -586,6 +592,9 @@ def run_task(task, turn, shape, a, chat_fn=None):
         state["prompt_tokens"] += d.get("prompt_eval_count", 0)
         state["output_tokens"] += d.get("eval_count", 0)
         state["wall_s"] += d.get("_wall_s", 0.0)
+        timings = d.get("timings") or {}
+        for k in ("prompt_n", "prompt_ms", "predicted_n", "predicted_ms"):
+            state[k] += timings.get(k) or 0
         msg = d.get("message", {})
         calls = msg.get("tool_calls") or []
         state.setdefault("reasoning_chars", 0)
@@ -630,9 +639,40 @@ def run_task(task, turn, shape, a, chat_fn=None):
     state.pop("_probe_tool_counts", None)
     state.pop("_probe_sigs", None)
     state["wall_s"] = round(state["wall_s"], 1)
+    state["prefill_tps"] = round(state["prompt_n"] * 1000 / state["prompt_ms"], 1) if state["prompt_ms"] else None
+    state["decode_tps"] = round(state["predicted_n"] * 1000 / state["predicted_ms"], 1) if state["predicted_ms"] else None
     state["recorded_tools"] = [r["tool"] for r in rec]
     state["recorded_used"] = sum(bool(r["used"]) for r in rec)
     return state
+
+
+def served_models(url, timeout=10):
+    """Models llama-swap's GET /running reports as ready, or None if it could not be read."""
+    try:
+        with urllib.request.urlopen(f"{url}/running", timeout=timeout) as r:
+            d = json.load(r)
+    except Exception:
+        return None
+    return [m.get("model") for m in d.get("running", []) if m.get("state") == "ready"]
+
+
+def ensure_served(url, model, timeout):
+    """Make llama-swap load `model` (a one-token request swaps it in), then wait until /running says ready.
+
+    Returns seconds taken (0.0 if it was already ready) or None if it is not ready within `timeout`.
+    """
+    t0 = time.time()
+    if model in (served_models(url) or []):
+        return 0.0
+    try:
+        chat(url, model, [{"role": "user", "content": "hi"}], None, {"max_tokens": 1, "template_kwargs": False}, timeout)
+    except Exception as e:  # the load can outlive this request; keep polling until the deadline
+        print(f"warm {model}: {type(e).__name__}: {e}"[:300], file=sys.stderr)
+    while time.time() - t0 < timeout:
+        if model in (served_models(url) or []):
+            return round(time.time() - t0, 1)
+        time.sleep(5)
+    return None
 
 
 def main():
@@ -654,8 +694,21 @@ def main():
     p.add_argument("--max-steps", type=int, default=MAX_STEPS)
     p.add_argument("--no-template-kwargs", action="store_true",
                    help="do not send chat_template_kwargs (non-Qwen templates)")
-    p.add_argument("--out", required=True)
+    p.add_argument("--check-served", action="store_true",
+                   help="--url is llama-swap: record GET /running before and after each task and fail "
+                        "the record unless --model (its llama-swap name, not an alias) is the ready model; "
+                        "reloads it first if another model was swapped in")
+    p.add_argument("--warm-timeout", type=int, default=900, help="seconds to wait for a llama-swap load")
+    p.add_argument("--warm-only", action="store_true",
+                   help="load --model on llama-swap, print the seconds it took, exit 1 if not ready in time")
+    p.add_argument("--out", required=False)
     a = p.parse_args()
+    if a.warm_only:
+        s = ensure_served(a.url, a.model, a.warm_timeout)
+        print(f"warm {a.model}: {'not ready' if s is None else f'{s}s'} served={served_models(a.url)}", flush=True)
+        sys.exit(0 if s is not None else 1)
+    if not a.out:
+        p.error("--out is required")
     a.subset = json.load(open(a.subset)) if a.subset else {}
     shape = json.load(open(a.shape))
     turns = {(t["session"], t["at"]): t for t in map(json.loads, open(a.turns))}
@@ -663,20 +716,41 @@ def main():
     if a.only:
         want = set(a.only.split(","))
         tasks = [t for t in tasks if t["id"] in want]
+    mismatches = 0
     with open(a.out, "a") as out:
         for t in tasks:
             turn = turns.get((t["session"], t["at"]))
             if turn is None:
                 print(f"skip {t['id']}: no recorded turn", file=sys.stderr)
                 continue
-            r = run_task(t, turn, shape, a)
+            reload_s = ensure_served(a.url, a.model, a.warm_timeout) if a.check_served else None
+            before = served_models(a.url) if a.check_served else None
+            t0 = time.time()
+            if a.check_served and a.model not in (before or []):
+                r = {"task": t["id"], "class": t["class"], "at": t.get("at"), "model": a.model, "arm": a.arm,
+                     "run": a.run, "calls": [], "actions": [], "final": None, "wall_s": 0.0,
+                     "error": f"served model mismatch before task: {before}", "served_mismatch": True}
+            else:
+                r = run_task(t, turn, shape, a)
+            r["task_wall_s"] = round(time.time() - t0, 1)
+            if a.check_served:
+                after = served_models(a.url)
+                r["served_before"], r["served_after"], r["reload_s"] = before, after, reload_s
+                if a.model not in (after or []) and not r.get("served_mismatch"):
+                    r["served_mismatch"] = True
+                    r["error"] = f"served model changed during task: {after} (was: {r['error']})"
+                if r.get("served_mismatch"):
+                    mismatches += 1
             out.write(json.dumps(r) + "\n")
             out.flush()
             print(
-                f"{t['id']:14} calls={len(r['calls'])} unrec={r['unrecorded']} probe={r['probing_calls']} "
-                f"actions={len(r['actions'])} tok_in={r['prompt_tokens']} wall={r['wall_s']}s err={r['error']}",
+                f"{t['id']:14} calls={len(r['calls'])} unrec={r.get('unrecorded')} probe={r.get('probing_calls')} "
+                f"actions={len(r['actions'])} tok_in={r.get('prompt_tokens')} wall={r['task_wall_s']}s "
+                f"pf={r.get('prefill_tps')} dec={r.get('decode_tps')} err={r['error']}",
                 flush=True,
             )
+    if mismatches:
+        sys.exit(3)  # some record was not served by --model; the caller decides whether to go on
 
 
 if __name__ == "__main__":

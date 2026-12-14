@@ -132,6 +132,50 @@ class TestTaskDateInjection(unittest.TestCase):
         self.assertNotIn("October 12, 2026", seen_systems[0])
 
 
+class TestServingMetrics(unittest.TestCase):
+    def test_sums_llama_server_timings_into_tok_per_s(self):
+        replies = iter([
+            {"message": {"content": "", "tool_calls": [
+                {"id": "1", "function": {"name": "cronjob", "arguments": '{"action": "list"}'}}]},
+             "timings": {"prompt_n": 1000, "prompt_ms": 2000.0, "predicted_n": 50, "predicted_ms": 1000.0}},
+            {"message": {"content": "Done."},
+             "timings": {"prompt_n": 200, "prompt_ms": 400.0, "predicted_n": 50, "predicted_ms": 1000.0}},
+        ])
+        task = {"id": "t", "class": "report", "at": "2026-11-13T15:01:07", "request": "List jobs."}
+        turn = {"session": "s", "at": "2026-11-13T15:01:07", "steps": []}
+        r = replay.run_task(task, turn, SAMPLE_SHAPE, make_args(), chat_fn=lambda *a: next(replies))
+        self.assertEqual((r["prompt_n"], r["predicted_n"]), (1200, 100))
+        self.assertEqual((r["prefill_tps"], r["decode_tps"]), (500.0, 50.0))
+
+    def test_served_models_reads_ready_entries_only(self):
+        body = {"running": [{"model": "a", "state": "ready"}, {"model": "b", "state": "starting"}]}
+
+        class Resp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self, *args):
+                return json.dumps(body).encode()
+
+        orig = replay.urllib.request.urlopen
+        replay.urllib.request.urlopen = lambda *a, **k: Resp()
+        try:
+            self.assertEqual(replay.served_models("http://mock.invalid"), ["a"])
+        finally:
+            replay.urllib.request.urlopen = orig
+        self.assertIsNone(replay.served_models("http://127.0.0.1:9"))
+
+    def test_summary_leaves_unserved_records_out_of_the_denominator(self):
+        ok = {"task": "a", "model": "m", "arm": "x", "final": "fine", "calls": [], "actions": []}
+        unserved = {"task": "b", "model": "m", "arm": "x", "final": None, "calls": [], "actions": [],
+                    "error": "served model mismatch before task: ['other']", "served_mismatch": True}
+        s = score.summarize_scores([score.score_run(ok), score.score_run(unserved)])["m (x)"]
+        self.assertEqual((s["n"], s["served_mismatch"], s["mechanical_pass"]), (1, 1, 1))
+
+
 class TestKeyArgMatching(unittest.TestCase):
     def test_cronjob_pause_does_not_match_recorded_remove(self):
         turn = {
