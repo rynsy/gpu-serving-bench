@@ -84,6 +84,7 @@ def sweep_one(url, model, stop_at):
     s.start()
     try:
         rec["load_s"] = ensure_served(url, model, min(900, max(60, int(stop_at - time.time()))))
+        s.gpu, s.mem_avail, s.rss = 0, None, 0  # peaks from here on are this model's, not the one it replaced
         rec["served_before"] = served_models(url)
         rec["loaded"] = rec["load_s"] is not None and model in (rec["served_before"] or [])
         if not rec["loaded"]:
